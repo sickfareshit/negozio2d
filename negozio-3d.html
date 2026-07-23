@@ -1,0 +1,615 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<title>URBAN THREADS — Negozio 3D</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Archivo+Black&family=Space+Mono:wght@400;700&display=swap');
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html, body { width:100%; height:100%; overflow:hidden; background:#0d0d0d; font-family:'Space Mono', monospace; }
+  canvas { display:block; }
+
+  #crosshair {
+    position:fixed; top:50%; left:50%; width:6px; height:6px;
+    margin:-3px 0 0 -3px; border-radius:50%;
+    background:rgba(204,255,0,0.9); pointer-events:none; z-index:20;
+    box-shadow:0 0 6px rgba(204,255,0,0.8);
+  }
+
+  #hud {
+    position:fixed; top:20px; left:20px; z-index:20; color:#f5f5f5;
+    pointer-events:none;
+  }
+  #hud .brand {
+    font-family:'Archivo Black', sans-serif; font-size:22px; letter-spacing:2px;
+    color:#ccff00; text-shadow:0 0 12px rgba(204,255,0,0.6);
+  }
+  #hud .tag {
+    font-size:11px; letter-spacing:3px; color:#999; margin-top:4px;
+  }
+
+  #controls-hint {
+    position:fixed; bottom:20px; left:20px; z-index:20; color:#aaa;
+    font-size:11px; line-height:1.8; letter-spacing:1px; pointer-events:none;
+  }
+  #controls-hint b { color:#ccff00; }
+
+  #startOverlay {
+    position:fixed; inset:0; z-index:100; background:#0d0d0d;
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    cursor:pointer;
+  }
+  #startOverlay .title {
+    font-family:'Archivo Black', sans-serif; font-size:clamp(32px,6vw,64px);
+    color:#f5f5f5; letter-spacing:2px; text-align:center;
+  }
+  #startOverlay .title span { color:#ccff00; text-shadow:0 0 20px rgba(204,255,0,0.5); }
+  #startOverlay .sub {
+    margin-top:18px; font-size:13px; letter-spacing:4px; color:#666; text-transform:uppercase;
+  }
+  #startOverlay .enter {
+    margin-top:50px; padding:16px 44px; border:2px solid #ccff00; color:#ccff00;
+    font-family:'Space Mono', monospace; font-weight:700; font-size:13px;
+    letter-spacing:3px; text-transform:uppercase; background:transparent;
+  }
+
+  /* ---------- CINEMATIC PRODUCT SPOTLIGHT ---------- */
+  #spotlight {
+    position:fixed; inset:0; z-index:50;
+    opacity:0; pointer-events:none;
+    transition:opacity .5s ease;
+  }
+  #spotlight.show { opacity:1; pointer-events:auto; }
+
+  #spotlight .bg {
+    position:absolute; inset:0;
+    background:radial-gradient(ellipse at 50% 45%, var(--accent,#ff4d00) 0%, #1a0a00 55%, #0d0d0d 100%);
+    opacity:0.9;
+  }
+
+  #spotlight canvas { position:absolute; inset:0; }
+
+  #spotlight .close {
+    position:absolute; top:26px; right:30px; z-index:2;
+    width:40px; height:40px; border:1px solid rgba(245,245,245,0.35);
+    border-radius:50%; background:rgba(0,0,0,0.3); color:#f5f5f5;
+    font-size:18px; display:flex; align-items:center; justify-content:center;
+    cursor:pointer;
+  }
+
+  #spotlight .info {
+    position:absolute; left:8%; top:50%; transform:translateY(-50%) translateX(-30px);
+    max-width:340px; color:#f5f5f5; z-index:2;
+    opacity:0; transition:opacity .5s ease .25s, transform .5s ease .25s;
+  }
+  #spotlight.show .info { opacity:1; transform:translateY(-50%) translateX(0); }
+
+  #spotlight .info .sku {
+    font-size:10px; letter-spacing:3px; color:rgba(245,245,245,0.55);
+  }
+  #spotlight .info .name {
+    font-family:'Archivo Black', sans-serif; font-size:clamp(24px,3vw,34px);
+    line-height:1.15; margin:10px 0 14px;
+  }
+  #spotlight .info .price {
+    font-size:20px; font-weight:700; margin-bottom:18px;
+  }
+  #spotlight .info .divider {
+    width:46px; height:2px; background:#f5f5f5; opacity:0.4; margin-bottom:18px;
+  }
+  #spotlight .info .desc {
+    font-size:12.5px; line-height:1.9; color:rgba(245,245,245,0.8); margin-bottom:22px;
+  }
+  #spotlight .info .materials {
+    font-size:10.5px; letter-spacing:1.5px; color:rgba(245,245,245,0.55);
+    text-transform:uppercase; margin-bottom:6px;
+  }
+  #spotlight .info .materials b { color:#f5f5f5; letter-spacing:0.5px; text-transform:none; }
+  #spotlight .info .note {
+    margin-top:26px; padding-top:16px; border-top:1px solid rgba(245,245,245,0.15);
+    font-size:9px; color:rgba(245,245,245,0.4); line-height:1.6; letter-spacing:0.5px;
+  }
+  #spotlight .info .cta {
+    margin-top:18px; display:inline-block; padding:13px 30px;
+    border:2px solid #f5f5f5; color:#f5f5f5; font-size:11px; letter-spacing:2px;
+    text-transform:uppercase; background:transparent; cursor:pointer;
+    font-family:'Space Mono', monospace; font-weight:700;
+  }
+
+  #spotlight .brandmark {
+    position:absolute; top:28px; left:50%; transform:translateX(-50%);
+    font-family:'Archivo Black', sans-serif; font-size:13px; letter-spacing:3px;
+    color:rgba(245,245,245,0.6); z-index:2;
+  }
+</style>
+</head>
+<body>
+
+<div id="startOverlay">
+  <div class="title">URBAN<span>·</span>THREADS</div>
+  <div class="sub">Negozio virtuale 3D</div>
+  <div class="enter">Clicca per entrare</div>
+</div>
+
+<div id="crosshair" style="display:none;"></div>
+<div id="hud" style="display:none;">
+  <div class="brand">URBAN THREADS</div>
+  <div class="tag">SHOWROOM // 001</div>
+</div>
+<div id="controls-hint" style="display:none;">
+  <div><b>WASD</b> — muoviti</div>
+  <div><b>MOUSE</b> — guarda</div>
+  <div><b>CLICK</b> su un capo — vista prodotto</div>
+  <div><b>ESC</b> — esci</div>
+</div>
+
+<div id="spotlight">
+  <div class="bg"></div>
+  <canvas id="spotlightCanvas"></canvas>
+  <div class="brandmark">URBAN THREADS</div>
+  <div class="close" id="spotlightClose">✕</div>
+  <div class="info">
+    <div class="sku" id="s-sku">SKU-000</div>
+    <div class="name" id="s-name">Nome prodotto</div>
+    <div class="price" id="s-price">€0</div>
+    <div class="divider"></div>
+    <div class="desc" id="s-desc">Descrizione</div>
+    <div class="materials" id="s-materials">Materiale: <b>—</b></div>
+    <div class="note">Immagine placeholder — sostituiscila con la foto reale del prodotto Shopify (vedi PRODUCTS[].imageUrl nel codice)</div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/examples/js/controls/PointerLockControls.js"></script>
+<script>
+/* =========================================================
+   URBAN THREADS — 3D walkable streetwear store
+   Swap placeholder garments for real Shopify product photos
+   by editing PRODUCTS[].imageUrl and uncommenting the
+   TextureLoader block in buildGarment().
+   ========================================================= */
+
+// ---------- PRODUCT DATA (edit this with real Shopify products) ----------
+const PRODUCTS = [
+  { sku:'UT-001', name:'Oversized Hoodie "BLACKOUT"', price:'€79', desc:'Felpa oversize in cotone pesante 400gsm, stampa logo riflettente.', materials:'100% cotone pesante, 400gsm', color:'#1a1a1a', type:'hoodie', graphic:'#ccff00' },
+  { sku:'UT-002', name:'Boxy Tee "CONCRETE"', price:'€34', desc:'T-shirt boxy fit, cotone organico, stampa fronte/retro.', materials:'100% cotone organico', color:'#3a3a3a', type:'tee', graphic:'#ff4d00' },
+  { sku:'UT-003', name:'Cargo Jacket "STEEL"', price:'€119', desc:'Giacca workwear con tasche cargo e dettagli riflettenti.', materials:'Nylon ripstop, imbottitura leggera', color:'#4a4a4a', type:'jacket', graphic:'#f5f5f5' },
+  { sku:'UT-004', name:'Graphic Tee "NEON RIOT"', price:'€39', desc:'T-shirt regular fit con grafica ispirata alla street art urbana.', materials:'100% cotone pettinato', color:'#111111', type:'tee', graphic:'#ccff00' },
+  { sku:'UT-005', name:'Track Hoodie "ACID"', price:'€89', desc:'Felpa con zip, coulisse regolabile, colletto alto.', materials:'80% cotone, 20% poliestere', color:'#2a2a2a', type:'hoodie', graphic:'#ff4d00' },
+  { sku:'UT-006', name:'Wide Pants "URBAN"', price:'€69', desc:'Pantaloni wide leg, vita elastica, tasche laterali doppie.', materials:'Twill di cotone, vestibilità ampia', color:'#353535', type:'jacket', graphic:'#ccff00' },
+];
+
+// ---------- SCENE SETUP ----------
+const scene = new THREE.Scene();
+scene.fog = new THREE.FogExp2(0x0d0d0d, 0.035);
+
+const camera = new THREE.PerspectiveCamera(70, window.innerWidth/window.innerHeight, 0.1, 200);
+camera.position.set(0, 1.7, 8);
+
+const renderer = new THREE.WebGLRenderer({ antialias:true });
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+document.body.appendChild(renderer.domElement);
+
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth/window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+// ---------- LIGHTING ----------
+scene.add(new THREE.AmbientLight(0x404050, 0.6));
+
+const keyLight = new THREE.PointLight(0xfff2d0, 0.8, 30);
+keyLight.position.set(0, 6, 0);
+keyLight.castShadow = true;
+scene.add(keyLight);
+
+function addSpot(x,z,color,intensity){
+  const s = new THREE.SpotLight(color, intensity, 14, Math.PI/5, 0.5, 1.5);
+  s.position.set(x, 5.5, z);
+  s.target.position.set(x, 0, z);
+  scene.add(s); scene.add(s.target);
+}
+addSpot(-6, -2, 0xffffff, 1.1);
+addSpot(6, -2, 0xffffff, 1.1);
+addSpot(0, -8, 0xccff00, 0.6);
+
+// ---------- FLOOR (procedural concrete) ----------
+function concreteTexture(){
+  const c = document.createElement('canvas'); c.width=c.height=512;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#3d3d3d'; ctx.fillRect(0,0,512,512);
+  for(let i=0;i<9000;i++){
+    const v = 55 + Math.random()*40;
+    ctx.fillStyle = `rgba(${v},${v},${v},${Math.random()*0.5})`;
+    ctx.fillRect(Math.random()*512, Math.random()*512, 1.5, 1.5);
+  }
+  ctx.strokeStyle = 'rgba(0,0,0,0.25)'; ctx.lineWidth = 2;
+  for(let i=0;i<6;i++){
+    ctx.beginPath();
+    ctx.moveTo(Math.random()*512, 0);
+    ctx.lineTo(Math.random()*512, 512);
+    ctx.stroke();
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(6,6);
+  return tex;
+}
+const floorGeo = new THREE.PlaneGeometry(60, 60);
+const floorMat = new THREE.MeshStandardMaterial({ map: concreteTexture(), roughness:0.95 });
+const floor = new THREE.Mesh(floorGeo, floorMat);
+floor.rotation.x = -Math.PI/2;
+floor.receiveShadow = true;
+scene.add(floor);
+
+// ---------- WALLS ----------
+const wallMat = new THREE.MeshStandardMaterial({ color:0x161616, roughness:0.9 });
+function wall(w,h,x,y,z,ry){
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w,h), wallMat);
+  m.position.set(x,y,z); m.rotation.y = ry;
+  m.receiveShadow = true;
+  scene.add(m);
+}
+wall(60,10, 0,5,-20, 0);
+wall(60,10, 0,5,20, Math.PI);
+wall(40,10, -20,5,0, Math.PI/2);
+wall(40,10, 20,5,0, -Math.PI/2);
+
+// accent stripe on back wall
+const stripeGeo = new THREE.PlaneGeometry(60, 0.15);
+const stripeMat = new THREE.MeshBasicMaterial({ color:0xccff00 });
+const stripe = new THREE.Mesh(stripeGeo, stripeMat);
+stripe.position.set(0, 2.4, -19.9);
+scene.add(stripe);
+
+// ---------- NEON SIGN ----------
+function neonSignTexture(text){
+  const c = document.createElement('canvas'); c.width=1024; c.height=256;
+  const ctx = c.getContext('2d');
+  ctx.clearRect(0,0,1024,256);
+  ctx.font = '900 110px Arial';
+  ctx.textAlign='center'; ctx.textBaseline='middle';
+  ctx.shadowColor = '#ccff00'; ctx.shadowBlur = 40;
+  ctx.fillStyle = '#ccff00';
+  ctx.fillText(text, 512, 128);
+  ctx.shadowBlur = 15;
+  ctx.fillText(text, 512, 128);
+  return new THREE.CanvasTexture(c);
+}
+const signMat = new THREE.MeshBasicMaterial({ map: neonSignTexture('URBAN THREADS'), transparent:true });
+const sign = new THREE.Mesh(new THREE.PlaneGeometry(10,2.5), signMat);
+sign.position.set(0, 6.8, -19.85);
+scene.add(sign);
+
+// ---------- GARMENT BUILDER ----------
+function garmentSilhouette(type, color, graphicColor){
+  const c = document.createElement('canvas'); c.width=512; c.height=640;
+  const ctx = c.getContext('2d');
+  ctx.clearRect(0,0,512,640);
+  ctx.fillStyle = color;
+
+  ctx.beginPath();
+  if(type === 'tee'){
+    ctx.moveTo(180,60); ctx.lineTo(150,20); ctx.lineTo(60,60); ctx.lineTo(20,160);
+    ctx.lineTo(80,190); ctx.lineTo(120,120); ctx.lineTo(120,580);
+    ctx.lineTo(392,580); ctx.lineTo(392,120); ctx.lineTo(432,190);
+    ctx.lineTo(492,160); ctx.lineTo(452,60); ctx.lineTo(362,20); ctx.lineTo(332,60);
+    ctx.quadraticCurveTo(256,110,180,60);
+  } else if(type === 'hoodie'){
+    ctx.moveTo(190,80); ctx.lineTo(150,10); ctx.lineTo(50,55); ctx.lineTo(5,170);
+    ctx.lineTo(75,210); ctx.lineTo(115,130); ctx.lineTo(115,590);
+    ctx.lineTo(397,590); ctx.lineTo(397,130); ctx.lineTo(437,210);
+    ctx.lineTo(507,170); ctx.lineTo(462,55); ctx.lineTo(362,10); ctx.lineTo(322,80);
+    ctx.quadraticCurveTo(256,140,190,80);
+  } else {
+    // pants / jacket -> wide silhouette
+    ctx.moveTo(140,20); ctx.lineTo(372,20); ctx.lineTo(400,220);
+    ctx.lineTo(340,220); ctx.lineTo(330,600); ctx.lineTo(260,600);
+    ctx.lineTo(256,260); ctx.lineTo(252,600); ctx.lineTo(182,600);
+    ctx.lineTo(172,220); ctx.lineTo(112,220);
+  }
+  ctx.closePath();
+  ctx.fill();
+
+  // graphic accent
+  ctx.fillStyle = graphicColor;
+  ctx.globalAlpha = 0.85;
+  if(type === 'tee' || type === 'hoodie'){
+    ctx.beginPath();
+    ctx.arc(256, 300, 55, 0, Math.PI*2);
+    ctx.fill();
+    ctx.font = '700 26px monospace';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = color;
+    ctx.fillText('UT', 256, 310);
+  } else {
+    ctx.fillRect(150, 250, 212, 8);
+  }
+  ctx.globalAlpha = 1;
+
+  // fold/shadow lines for realism
+  ctx.strokeStyle = 'rgba(0,0,0,0.25)';
+  ctx.lineWidth = 3;
+  for(let i=0;i<4;i++){
+    ctx.beginPath();
+    ctx.moveTo(150 + i*60, 150);
+    ctx.lineTo(140 + i*60, 560);
+    ctx.stroke();
+  }
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.needsUpdate = true;
+  return tex;
+}
+
+const garments = []; // for sway animation + raycasting
+
+function buildGarment(product, x, z, rotY){
+  const group = new THREE.Group();
+  group.position.set(x, 0, z);
+  group.rotation.y = rotY;
+
+  // rack pole
+  const pole = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.03,0.03,2.6,8),
+    new THREE.MeshStandardMaterial({ color:0x999999, metalness:0.8, roughness:0.3 })
+  );
+  pole.position.y = 2.4;
+  group.add(pole);
+
+  // hanger
+  const hanger = new THREE.Mesh(
+    new THREE.TorusGeometry(0.12,0.012,8,16, Math.PI*1.4),
+    new THREE.MeshStandardMaterial({ color:0xbbbbbb, metalness:0.7 })
+  );
+  hanger.position.y = 2.25;
+  hanger.rotation.z = Math.PI;
+  group.add(hanger);
+
+  // garment plane
+  // ---- To use a REAL product photo instead of the placeholder silhouette:
+  // const loader = new THREE.TextureLoader();
+  // loader.load(product.imageUrl, (tex) => { garmentMesh.material.map = tex; garmentMesh.material.needsUpdate = true; });
+  const tex = garmentSilhouette(product.type, product.color, product.graphic);
+  const mat = new THREE.MeshStandardMaterial({ map: tex, transparent:true, roughness:0.8, side:THREE.DoubleSide });
+  const geo = new THREE.PlaneGeometry(1.15, 1.55);
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.position.y = 1.35;
+  mesh.castShadow = true;
+  mesh.userData.product = product;
+  group.add(mesh);
+
+  scene.add(group);
+  garments.push({ group, mesh, phase: Math.random()*Math.PI*2 });
+  return mesh;
+}
+
+// clothing racks along both side walls
+const leftRackX = -8.5, rightRackX = 8.5;
+const spacing = 3;
+PRODUCTS.forEach((p, i) => {
+  const side = i % 2 === 0 ? -1 : 1;
+  const row = Math.floor(i/2);
+  const z = -8 + row * (spacing*1.4);
+  const x = side < 0 ? leftRackX : rightRackX;
+  buildGarment(p, x, z, side < 0 ? Math.PI/2 : -Math.PI/2);
+});
+
+// rack rails (visual)
+function rail(x,z1,z2){
+  const len = Math.abs(z2-z1);
+  const rail = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.05,0.05,len,10),
+    new THREE.MeshStandardMaterial({ color:0x777777, metalness:0.9, roughness:0.2 })
+  );
+  rail.rotation.z = Math.PI/2;
+  rail.position.set(x, 2.5, (z1+z2)/2);
+  scene.add(rail);
+  [z1,z2].forEach(z=>{
+    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.04,0.04,2.5,8), new THREE.MeshStandardMaterial({color:0x555555}));
+    leg.position.set(x, 1.25, z);
+    scene.add(leg);
+  });
+}
+rail(leftRackX, -9, 2.5);
+rail(rightRackX, -9, 2.5);
+
+// ---------- CONTROLS ----------
+const controls = new THREE.PointerLockControls(camera, document.body);
+const startOverlay = document.getElementById('startOverlay');
+const crosshair = document.getElementById('crosshair');
+const hud = document.getElementById('hud');
+const hint = document.getElementById('controls-hint');
+
+startOverlay.addEventListener('click', () => controls.lock());
+controls.addEventListener('lock', () => {
+  startOverlay.style.display = 'none';
+  crosshair.style.display = 'block';
+  hud.style.display = 'block';
+  hint.style.display = 'block';
+});
+controls.addEventListener('unlock', () => {
+  startOverlay.style.display = 'flex';
+  crosshair.style.display = 'none';
+  hud.style.display = 'none';
+  hint.style.display = 'none';
+});
+scene.add(controls.getObject());
+
+const move = { forward:false, back:false, left:false, right:false };
+document.addEventListener('keydown', (e) => {
+  switch(e.code){
+    case 'KeyW': case 'ArrowUp': move.forward = true; break;
+    case 'KeyS': case 'ArrowDown': move.back = true; break;
+    case 'KeyA': case 'ArrowLeft': move.left = true; break;
+    case 'KeyD': case 'ArrowRight': move.right = true; break;
+  }
+});
+document.addEventListener('keyup', (e) => {
+  switch(e.code){
+    case 'KeyW': case 'ArrowUp': move.forward = false; break;
+    case 'KeyS': case 'ArrowDown': move.back = false; break;
+    case 'KeyA': case 'ArrowLeft': move.left = false; break;
+    case 'KeyD': case 'ArrowRight': move.right = false; break;
+  }
+});
+
+const velocity = new THREE.Vector3();
+const BOUND = 18.5;
+
+// ---------- RAYCAST / PRODUCT INTERACTION ----------
+const raycaster = new THREE.Raycaster();
+
+document.addEventListener('click', () => {
+  if(!controls.isLocked) return;
+  raycaster.setFromCamera(new THREE.Vector2(0,0), camera);
+  const meshes = garments.map(g => g.mesh);
+  const hits = raycaster.intersectObjects(meshes);
+  if(hits.length > 0 && hits[0].distance < 5){
+    openSpotlight(hits[0].object.userData.product);
+  }
+});
+
+// =========================================================
+// CINEMATIC PRODUCT SPOTLIGHT
+// Dedicated mini 3D scene: garment lifts off the rack onto a
+// lit pedestal, rotating slowly on a gradient studio background,
+// while the detail panel slides in — like the reference video.
+// =========================================================
+const spotlightEl = document.getElementById('spotlight');
+const spotlightCanvas = document.getElementById('spotlightCanvas');
+const spotlightClose = document.getElementById('spotlightClose');
+const sSku = document.getElementById('s-sku');
+const sName = document.getElementById('s-name');
+const sPrice = document.getElementById('s-price');
+const sDesc = document.getElementById('s-desc');
+const sMaterials = document.getElementById('s-materials');
+
+const sScene = new THREE.Scene();
+const sCamera = new THREE.PerspectiveCamera(45, 1, 0.1, 50);
+sCamera.position.set(0, 1.4, 4.2);
+sCamera.lookAt(0, 1.1, 0);
+
+const sRenderer = new THREE.WebGLRenderer({ canvas: spotlightCanvas, alpha:true, antialias:true });
+sRenderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+
+sScene.add(new THREE.AmbientLight(0xffffff, 0.5));
+const sKey = new THREE.SpotLight(0xffffff, 1.6, 12, Math.PI/6, 0.4, 1.2);
+sKey.position.set(1.5, 4, 2.5);
+sKey.target.position.set(0, 1, 0);
+sScene.add(sKey, sKey.target);
+const sRim = new THREE.PointLight(0xffffff, 0.6, 10);
+sRim.position.set(-2, 2, -2);
+sScene.add(sRim);
+
+// pedestal
+const pedestal = new THREE.Group();
+const pedTop = new THREE.Mesh(
+  new THREE.CylinderGeometry(0.45, 0.5, 0.12, 40),
+  new THREE.MeshStandardMaterial({ color:0x111111, metalness:0.6, roughness:0.25 })
+);
+pedTop.position.y = 0.06;
+const pedBase = new THREE.Mesh(
+  new THREE.CylinderGeometry(0.32, 0.4, 0.35, 40),
+  new THREE.MeshStandardMaterial({ color:0x0a0a0a, metalness:0.7, roughness:0.3 })
+);
+pedBase.position.y = -0.2;
+pedestal.add(pedTop, pedBase);
+sScene.add(pedestal);
+
+// rotating garment display (plane, double-sided, same silhouette texture fn)
+const displayGeo = new THREE.PlaneGeometry(1.5, 2.0);
+const displayMat = new THREE.MeshStandardMaterial({ transparent:true, side:THREE.DoubleSide, roughness:0.7 });
+const displayMesh = new THREE.Mesh(displayGeo, displayMat);
+displayMesh.position.y = 1.25;
+sScene.add(displayMesh);
+
+let spotlightOpen = false;
+let currentProduct = null;
+
+function openSpotlight(product){
+  currentProduct = product;
+  sSku.textContent = product.sku;
+  sName.textContent = product.name;
+  sPrice.textContent = product.price;
+  sDesc.textContent = product.desc;
+  sMaterials.innerHTML = 'Materiale: <b>' + product.materials + '</b>';
+
+  // ---- Swap in a REAL Shopify product photo instead of the placeholder:
+  // new THREE.TextureLoader().load(product.imageUrl, tex => { displayMat.map = tex; displayMat.needsUpdate = true; });
+  displayMat.map = garmentSilhouette(product.type, product.color, product.graphic);
+  displayMat.needsUpdate = true;
+
+  spotlightEl.style.setProperty('--accent', product.graphic);
+  spotlightEl.classList.add('show');
+  spotlightOpen = true;
+  onSpotlightResize();
+}
+
+function closeSpotlight(){
+  spotlightEl.classList.remove('show');
+  spotlightOpen = false;
+}
+spotlightClose.addEventListener('click', closeSpotlight);
+document.addEventListener('keydown', (e) => { if(e.code === 'Escape' && spotlightOpen) closeSpotlight(); });
+
+function onSpotlightResize(){
+  const w = window.innerWidth, h = window.innerHeight;
+  sCamera.aspect = w/h;
+  sCamera.updateProjectionMatrix();
+  sRenderer.setSize(w, h);
+}
+window.addEventListener('resize', onSpotlightResize);
+
+// ---------- ANIMATE ----------
+const clock = new THREE.Clock();
+function animate(){
+  requestAnimationFrame(animate);
+  const dt = Math.min(clock.getDelta(), 0.1);
+  const t = clock.getElapsedTime();
+
+  // movement
+  const speed = 4.2;
+  velocity.x -= velocity.x * 8 * dt;
+  velocity.z -= velocity.z * 8 * dt;
+  const dir = new THREE.Vector3();
+  dir.z = Number(move.forward) - Number(move.back);
+  dir.x = Number(move.right) - Number(move.left);
+  dir.normalize();
+  if(move.forward||move.back) velocity.z -= dir.z * speed * dt * 10;
+  if(move.left||move.right) velocity.x -= dir.x * speed * dt * 10;
+
+  controls.moveRight(-velocity.x * dt);
+  controls.moveForward(-velocity.z * dt);
+
+  const obj = controls.getObject();
+  obj.position.x = Math.max(-BOUND, Math.min(BOUND, obj.position.x));
+  obj.position.z = Math.max(-BOUND, Math.min(BOUND, obj.position.z));
+  obj.position.y = 1.7;
+
+  // garment sway
+  garments.forEach(g => {
+    g.mesh.rotation.z = Math.sin(t*0.8 + g.phase) * 0.05;
+    g.mesh.rotation.y = Math.sin(t*0.5 + g.phase) * 0.06;
+  });
+
+  // neon flicker
+  sign.material.opacity = 0.85 + Math.sin(t*8)*0.05 + (Math.random()<0.01 ? -0.4 : 0);
+
+  renderer.render(scene, camera);
+
+  // spotlight product view
+  if(spotlightOpen){
+    displayMesh.rotation.y = t * 0.6;
+    displayMesh.position.y = 1.25 + Math.sin(t*1.2) * 0.03;
+    pedestal.rotation.y = t * 0.15;
+    sRenderer.render(sScene, sCamera);
+  }
+}
+animate();
+</script>
+</body>
+</html>
